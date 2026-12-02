@@ -47,20 +47,20 @@ export const SOCIAL_LINKS: SocialLink[] = [
 
 export const PROJECTS: ProjectProofItem[] = [
   {
-    title: "Bri",
-    summary: "publish markdown. share a link.",
-    url: "https://bri.fyi",
-    linkLabel: "bri.fyi",
+    title: "One",
+    summary: "a coding agent where a model trained from scratch writes every function.",
+    url: "https://one.egeuysal.com",
+    linkLabel: "one.egeuysal.com",
   },
   {
-    title: "IBX",
-    summary: "tasks, notes, and files. web and cli.",
-    url: "https://ibx.egeuysal.com",
-    linkLabel: "ibx.egeuysal.com",
+    title: "Kaibo",
+    summary: "memory for ai agents that knows what is current.",
+    url: "https://kaibo.egeuysal.com",
+    linkLabel: "kaibo.egeuysal.com",
   },
   {
     title: "Ryva",
-    summary: "See project decisions, blockers, and next steps.",
+    summary: "see project decisions, blockers, and next steps.",
     url: "https://ryva.dev",
     linkLabel: "ryva.dev",
   },
