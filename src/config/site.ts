@@ -59,10 +59,10 @@ export const PROJECTS: ProjectProofItem[] = [
     linkLabel: "ibx.egeuysal.com",
   },
   {
-    title: "Ryva",
-    summary: "See project decisions, blockers, and next steps.",
-    url: "https://ryva.dev",
-    linkLabel: "ryva.dev",
+    title: "Kaibo",
+    summary: "memory for ai agents that knows what is current.",
+    url: "https://kaibo.egeuysal.com",
+    linkLabel: "kaibo.egeuysal.com",
   },
 ];
 
