@@ -1,0 +1,82 @@
+---
+title: "AI Is Smart. It Still Can't Do Much."
+description: "Memory, web actions, a faster runtime and a tiny code model: the pieces I've built toward an operating system for AI, and what still fails."
+publishedAt: 2026-12-05
+tags: ["building", "ai", "agents", "infrastructure"]
+image: "https://cdn.egeuysal.com/content/2026/12/05/asset-03.png"
+---
+
+A model can explain how to move a release date, then answer with the old date five minutes later. It knows how a contact form works and can't reliably send one. I think this is the gap right now. AI is smart, but it isn't capable yet of doing the greatest things it should be able to do.
+
+What I want to build is an operating system for AI. I don't mean a kernel or a new desktop. An operating system gives a program memory, a way to reach the outside world, a scheduler and permissions, so the program doesn't have to invent them every time. Agents mostly don't get that. Each one is a model in a loop, rebuilding the same plumbing, and usually badly.
+
+I've been building that plumbing one piece at a time, often without noticing it was one thing.
+
+## Memory
+
+Tell an agent "the release is July 13", then "move the release to July 17", and ask when the release is. Similarity search can hand back both sentences, because both are about the release.
+
+[kaibo](https://kaibo.egeuysal.com) keeps what is current, marks the old fact as superseded without deleting it, and can show which event an answer came from. Four operations: `remember`, `recall`, `explain`, `forget`. I wrote about it [here](/blog/kaibo-memory-for-ai-agents/), including the benchmark where the best setup got 20 of 30. That is not a number to brag about.
+
+![kaibo landing page showing raw events sent by a sample project](https://cdn.egeuysal.com/content/2026/12/05/asset-04.png)
+
+## Actions
+
+Memory only helps if the agent can then do something. On the web that mostly means driving a browser, reading a whole page, guessing which button is the right one and hoping.
+
+[orsel](https://orsel.egeuysal.com) turns a site into actions with typed inputs and outputs. Point it at my own blog and the idea looks like this:
+
+```bash
+orsel explore https://egeuysal.com/
+orsel act egeuysal.com read_blog_page --set slug=decay
+```
+
+Every action has a risk class: read, write, sensitive, irreversible or financial. Writes are denied by default. An approval is tied to the exact payload, works once and expires, and anything irreversible or financial always needs a person. A run counts as successful when its checks pass, since a 200 only says the server answered.
+
+That last rule matters to me more than the speed. An agent that can act and can't be stopped is worse than one that can't act.
+
+orsel is early. `explore` can't handle pages drawn by JavaScript or anything behind a login (there is a separate `record` command for some of the first). It has had no outside security review. The [agent skills](https://github.com/egeuysall/orsel-skills) are public.
+
+![orsel landing page listing find, read, act, explore and approvals](https://cdn.egeuysal.com/content/2026/12/05/asset-02.png)
+
+## The loop itself
+
+Most of an agent's bill isn't the question you asked. It fetches things one at a time, reads every long tool result in full, and thinks at length before simple answers.
+
+In August I wrote that [agent performance is the quality of the loop around the model](/blog/agents-performance/), and built a runtime called [Navo](https://github.com/egeuysall/sdk). For my school hackathon I put it behind a page where the same model answers twice, the standard way and the optimized way, and you see both bills: [sdk.egeuysal.com](https://sdk.egeuysal.com). The question I started with was whether I could make any model 5x cheaper and faster.
+
+Medians over 11 comparisons on one small model, `glm-4.7-flash`:
+
+| | Standard | Optimized |
+| --- | --- | --- |
+| Cost per question | $0.0034 | $0.00046 |
+| Total time | 36.1s | 14.0s |
+| Tokens the model read | 48,187 | 4,381 |
+
+So 7.4x cheaper and 2.6x faster. Cost passed my target and time did not.
+
+Quality dropped too. The optimized answer mentioned all four key facts in 6 of 11 tries and the standard one did in 8. It is one made up production incident, the "key facts" check is a keyword match, and most of the saving on this model comes from turning its reasoning off. "Any model" is not something I can claim.
+
+The best bug was a flattering one. With reasoning off, the model once answered without looking anything up, invented regional numbers, and my app reported it as 17.5x cheaper. Of course it was cheaper. It had skipped the work. Now an answer with no lookups never counts.
+
+![sdk page comparing cost, total time, lookups and text read for standard and optimized runs](https://cdn.egeuysal.com/content/2026/12/05/asset-03.png)
+
+## Writing the code
+
+The newest piece is [one](https://one.egeuysal.com), a coding agent where a bigger hosted planner splits your request into small functions with examples, and a model I trained from scratch writes each one on your machine. Plain code runs every attempt against the examples in a sandbox and decides what passes.
+
+It only writes short functions and it is often wrong. I wrote up [how it works and what fails](/blog/one-a-coding-agent-with-a-model-i-trained/). The reason it belongs in this list is the split: the expensive model does the understanding, a cheap one does the repetitive part, and neither one gets to grade itself.
+
+![one landing page with install commands and features](https://cdn.egeuysal.com/content/2026/12/05/asset-01.png)
+
+## Files and notes
+
+[ibx](https://ibx.egeuysal.com) holds my tasks and files and has a CLI, so an agent can use the same library I do. [Bri](https://bri.fyi) publishes Markdown from the terminal. I didn't build either as agent infrastructure. They became it because anything with a decent CLI is something an agent can use.
+
+## What is missing
+
+These pieces don't make an operating system yet. kaibo and orsel don't share one idea of who the agent is or what it's allowed to touch. The hackathon app uses kaibo for memory, which is one real connection, and I'd like there to be many more. Nothing schedules several agents against each other. There is no single place to see everything an agent did today and undo the part you didn't want.
+
+The thing I keep running into is that the model is rarely the only problem. It forgets, or can't act, or reads 48,000 tokens when about 4,000 would have mostly done, or says it finished when it didn't. A smarter model helps with some of that. I don't think it removes the need for memory you can check, actions you can refuse, and a record of what happened.
+
+That is the part I want to build.
