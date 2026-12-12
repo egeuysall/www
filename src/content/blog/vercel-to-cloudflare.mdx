@@ -2,6 +2,7 @@
 title: "Why I Moved My Site From Vercel to Cloudflare"
 description: "Limits pushed me off Vercel. What the move to Cloudflare Workers changed, what broke, and why I think it's better overall."
 publishedAt: 2026-12-12
+updatedAt: 2026-12-12
 tags: ["building", "infrastructure", "cloudflare"]
 ---
 
@@ -17,13 +18,136 @@ Cloudflare's [free plan](https://developers.cloudflare.com/workers/platform/limi
 
 ## What got better
 
-Everything sits closer together. The domains, the Worker, the cron, rate limiting, AI and analytics are on one platform, and most of it is declared in one `wrangler.jsonc`.
+Everything sits closer together. The domains, the Worker, the cron, rate limiting, AI and analytics are on one platform, and most of it is declared in one `wrangler.jsonc`. This is this site's, trimmed:
 
-The curl proxy is a good example. It needs a rate limit so strangers can't abuse it. On Workers that's a few lines of config: 30 requests per 60 seconds.
+```jsonc
+{
+  "name": "www",
+  "main": "./src/worker.ts",
+  "compatibility_date": "2026-11-10",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public", "allow_custom_ports"],
+  "assets": { "binding": "ASSETS", "directory": "./dist" },
+  "ai": { "binding": "AI" },
+  "ratelimits": [
+    { "name": "TERMINAL_CURL_LIMITER", "namespace_id": "1511202611", "simple": { "limit": 30, "period": 60 } }
+  ],
+  "routes": [{ "pattern": "egeuysal.com", "custom_domain": true }],
+  "triggers": { "crons": ["0 9 * * *"] }
+}
+```
+
+Shipping it is a build and a deploy. Secrets go in once with `wrangler secret put`.
+
+```bash
+bun run build
+bunx wrangler deploy
+bunx wrangler secret put RESEND_API_KEY
+```
+
+The curl proxy is a good example. It needs a rate limit so strangers can't abuse it. With the binding above, the code is this:
+
+```ts
+const clientIp = request.headers.get("CF-Connecting-IP") || "unknown";
+const rate = await env.TERMINAL_CURL_LIMITER.limit({ key: clientIp });
+if (!rate.success) {
+  return new Response("Terminal curl rate limit exceeded; retry in one minute", {
+    status: 429,
+    headers,
+  });
+}
+```
 
 Ask AI now runs on Workers AI through a binding, so the model call doesn't leave the platform.
 
-My `vercel.json` rewrites and redirects for `cdn.egeuysal.com` turned into one small function in the Worker. I find code easier to follow than a list of host rules.
+My `vercel.json` rewrites and redirects for `cdn.egeuysal.com` turned into one small function in the Worker:
+
+```ts
+function routeCdn(request: Request): Request | Response | null {
+  const url = new URL(request.url);
+
+  if (url.hostname === CDN_HOST) {
+    if (CDN_ASSET_PREFIXES.some((prefix) => url.pathname.startsWith(prefix))) {
+      url.pathname = `/cdn-asset${url.pathname}`;
+      url.hostname = "egeuysal.com";
+      return new Request(url, request);
+    }
+    const target = url.pathname === "/" ? "https://egeuysal.com" : `https://egeuysal.com${url.pathname}${url.search}`;
+    return Response.redirect(target, 301);
+  }
+
+  if (url.pathname.startsWith("/cdn/")) {
+    url.pathname = `/cdn-asset/${url.pathname.slice("/cdn/".length)}`;
+    return new Request(url, request);
+  }
+
+  return null;
+}
+```
+
+I find that easier to follow than a list of host rules.
+
+The cron calls the same app from a `scheduled` handler:
+
+```ts
+async scheduled(_controller: ScheduledController, env: Env, ctx: ExecutionContext) {
+  const secret = (env as unknown as Record<string, string>).CRON_SECRET;
+  const request = new Request("https://egeuysal.com/api/knowledge-index", {
+    headers: { authorization: `Bearer ${secret}` },
+  });
+  const response = await handle(request, env, ctx);
+  if (!response.ok) console.error("knowledge-index cron failed", response.status);
+},
+```
+
+## Other Workers I've shipped
+
+This site isn't the only thing on there now.
+
+### ibx and Bri: a CLI in a container
+
+[ibx](https://ibx.egeuysal.com) and [Bri](https://bri.fyi) are Next.js apps running through OpenNext. Both have an in-browser terminal, and each session gets its own container. This is the whole [ibx runner](https://github.com/egeuysall/ibx):
+
+```ts
+import { Container, getContainer } from "@cloudflare/containers";
+
+export class IbxCli extends Container {
+  defaultPort = 8080;
+  sleepAfter = "3m";
+}
+
+type Env = { IBX_CLI: DurableObjectNamespace<IbxCli> };
+
+export default {
+  async fetch(request: Request, env: Env): Promise<Response> {
+    const sessionId = request.headers.get("x-session-id") ?? "";
+    if (!/^[A-Za-z0-9_-]{32}$/.test(sessionId)) return new Response("bad session", { status: 400 });
+    return getContainer(env.IBX_CLI, sessionId).fetch(request);
+  },
+};
+```
+
+The app reaches it through a service binding, and `workers_dev` is off so it has no public URL of its own.
+
+### one: hosted model calls with a daily cap
+
+[one](https://one.egeuysal.com) uses Workers AI for its hosted planner, R2 for releases and KV to cap usage, so one person can't burn through my bill. The [counter](https://github.com/egeuysall/one) is small:
+
+```ts
+async function count(kv: KVNamespace, key: string, limit: number): Promise<boolean> {
+  const day = new Date().toISOString().slice(0, 10);
+  const k = `${day}:${key}`;
+  const used = Number((await kv.get(k)) ?? 0);
+  if (used >= limit) return false;
+  await kv.put(k, String(used + 1), { expirationTtl: 60 * 60 * 26 });
+  return true;
+}
+```
+
+KV is eventually consistent and this isn't atomic, so it's a soft cap. A burst can get past it.
+
+### bookshare and sdk
+
+[bookshare](https://bookshare.egeuysal.com), for giving away free books, keeps photos in R2 and rate limits by IP before the request ever reaches Next.js. [sdk](https://sdk.egeuysal.com), my model loop comparison, runs on Workers AI with D1.
 
 ## What broke
 
