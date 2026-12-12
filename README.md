@@ -35,20 +35,22 @@ scripts/photo-upload.sh /absolute/path/to/image.jpg img-31
 
 This uploads:
 
-- `r2:photos/photo/img-31.jpg` (full-quality source)
-- `r2:photos/photo-1080/img-31.jpg` (production/content image, max width 1080, max height 1350)
+- `photo/img-31.jpg` in ibx (full-quality source)
+- `photo-1080/img-31.jpg` in ibx (production/content image, max width 1080, max height 1350)
+
+It needs the `p` CLI (`~/Developer/p`) and a signed-in `ibx`. Leave the name off to get the next `img-N`.
 
 Optional flags:
 
 ```bash
-scripts/photo-upload.sh ./frame.png img-32 --quality 72 --overwrite
+scripts/photo-upload.sh ./frame.png img-32 --quality 72
 ```
 
 Notes:
 
 - Content frontmatter for photos should use `https://cdn.egeuysal.com/photo-1080/<name>.jpg`.
 - Keep `/photo` originals for full-quality display and future re-exports.
-- If immutable caching is enabled, prefer new names over overwriting existing objects.
+- Photos cannot be overwritten: ibx never reuses a name, so use a new one.
 
 ## Content
 
