@@ -1,0 +1,42 @@
+---
+title: "Building Krayia: Getting Customers Is the Hard Part"
+description: "Why I'm building Krayia, what Reddit did to my marketing agents, and what still isn't done."
+publishedAt: 2026-12-29
+tags: ["krayia", "building", "marketing", "startups"]
+---
+
+AI made building software nearly free. I can get an app working fast now, and then it sits there, because nobody knows it exists.
+
+So I'm building [Krayia](https://krayia.com). The first commit was on December 24, and by the 29th the repo had 84.
+
+## What it does
+
+You add a product. Krayia helps you market it: it drafts replies to questions people ask in public, writes posts and publishes them to the accounts you connect, and reports what sold. The number I want it to care about is a real sale in Stripe. Likes are easy to get excited about and they don't pay for anything.
+
+Replies are different from posts. A reply is me talking to one person, so it waits as a draft until I read it, and I copy it and post it myself. No auto-DMs, no auto-comments.
+
+## Reddit taught me that
+
+Before the app, I had agents doing this for me on my own accounts. They searched Reddit, X and LinkedIn for people asking for help, wrote replies and posted them.
+
+It went badly on Reddit. One post was removed by mods within a minute because the account was under 7 days old. Another got caught by Reddit's filter on an account that was 1 day old with 1 karma. Then there were the rate limits, "wait 9 minutes", over and over. On December 22 I checked 7 of my Reddit posts and all 7 had been removed.
+
+I paused original Reddit posts that day. Two days later I turned off auto-posting in that setup, drafts only.
+
+The agent could write fine. It had no standing in any of those communities, and posting more didn't give it any.
+
+## The second half is a marketplace
+
+Some people can build and can't sell. Some can sell and have nothing to sell.
+
+The idea is that a builder lists their software and sets a wholesale price, and a seller puts it in their own store under their own brand. On a $20 a month product with a 10% fee, the plan's example gives the builder $12, the seller $6 and Krayia $2. Payments go through the seller's own Stripe account.
+
+I also want agents to be able to use all of it. There's a CLI and an MCP server, so an agent can list your products and save a draft for you to review. It can't post or spend through those drafts.
+
+## What isn't done
+
+Stripe is still in test mode, so no real money has moved through it. The fees could change. I haven't settled who is legally the seller on each payment, and that needs a lawyer, not me guessing.
+
+I also don't know yet if sellers will show up. That's the part I can't build my way out of, which is a little funny for a product about getting customers.
+
+If you've built something and nobody is using it, what did you try first?
